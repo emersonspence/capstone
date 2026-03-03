@@ -1,0 +1,22 @@
+#!/bin/bash
+# Bioinformatic Quality Control Pipeline for SRA Reads
+
+ACCESSIONS=("SRR022171" "SRR022172" "SRR041434" "SRR041435")
+
+for ID in "${ACCESSIONS[@]}"; do
+    echo "Processing Accession: $ID"
+    
+    # 1. Run FastQC to assess read quality scores
+    # This identifies low-quality bases and adapter contamination
+    fastqc "${ID}.fastq" -o ./qc_reports/
+    
+    # 2. Sequence Length Verification
+    # Logic to ensure the 16S V4 region is intact (approx 250bp)
+    LENGTH=$(awk 'NR%4==2{sum+=length($0)}END{print sum/NR*4}' "${ID}.fastq")
+    echo "Mean Read Length for $ID: $LENGTH"
+    
+    # 3. Filtering logic for downstream DADA2 compatibility
+    if (( $(echo "$LENGTH < 50" | bc -l) )); then
+        echo "WARNING: $ID fails length threshold. Flagging for exclusion."
+    fi
+done
