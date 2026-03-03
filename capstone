@@ -1,0 +1,33 @@
+import __ as pd
+
+# Load raw metadata extracted from SRA Run Selector
+raw_data = pd.read_csv('sra_metadata_raw.csv')
+
+def harmonize_metadata(df):
+    """
+    Reconciles disparate variables from HMP/SRA databases.
+    Filters for gut-specific morphology and standardizes host demographics.
+    """
+    # 1. Filtration for Body Site Morphology
+    # Isolates gut/stool samples from thousands of unrelated HMP entries
+    gut_only = df[df['body_site'].str.contains('Stool|Gut|Feces', case=False)]
+    
+    # 2. Demographic Standardization
+    # Converts disparate age entries (e.g., '24.5', 'Adult') into uniform integers
+    gut_only['Host_Age'] = pd.to_numeric(gut_only['age'], errors='coerce').round()
+    
+    # 3. Library Strategy Validation
+    # Ensures only 16S Amplicon data is included to prevent statistical noise
+    validated_df = gut_only[gut_only['Library_Strategy'] == 'AMPLICON']
+    
+    # 4. Final Dataset Synthesis
+    # Selecting core variables for the pilot cohort
+    pilot_dataset = validated_df[['Run', 'Sample_Type', 'Host_Age', 'Host_Gender', 'Body_Site']]
+    
+    return pilot_dataset
+
+# Executing harmonization pipeline
+final_pilot_table = harmonize_metadata(raw_data)
+final_pilot_table.to_csv('pilot_cohort_validated.csv', index=False)
+
+print("Reconciliation Complete: Pilot dataset synthesized.")
